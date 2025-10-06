@@ -30,13 +30,18 @@ def upload_file(file, bucket_name, object_key, folder):
     except S3UploadFailedError as err:
         raise err
 
-def get_file_from_bucket(bucket_name: str, object_key: str):
+def get_file_from_bucket(bucket_name: str, object_key: str, folder: str | None = None):
+    if folder:
+        s3_key = f"{folder.rstrip('/')}/{object_key}"
+    else:
+        s3_key = object_key
     try:
         buffer = io.BytesIO()
-        s3_client.download_fileobj(bucket_name, object_key, buffer)
+        s3_client.download_fileobj(bucket_name, s3_key, buffer)
         return buffer
     except Exception as e:
         print(f"ERROR!!: {e}")
+        return None
 
 
 if __name__=="__main__":

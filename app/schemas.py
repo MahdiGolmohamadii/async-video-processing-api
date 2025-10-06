@@ -1,6 +1,8 @@
 from pydantic import BaseModel, ConfigDict
 from enum import Enum
 
+from fastapi import UploadFile
+
 class JobStatus(str, Enum):
     Uploaded = "uploaded"
     InProgress = "in_progress"
@@ -15,11 +17,6 @@ class JobInDb(BaseModel):
     status:JobStatus
 
 
-class VideoInput(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    original_name: str
-
-
 class VideoInDb(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -27,3 +24,8 @@ class VideoInDb(BaseModel):
     s3_path: str
     processed_path: list[str]
     jobs: list[JobInDb]
+
+
+class VideoInput(BaseModel):
+    original_name: str
+    file: UploadFile
