@@ -1,6 +1,8 @@
-import os, uuid
+import os, uuid, io
 import asyncio
 import boto3
+
+from boto3.s3.transfer import S3UploadFailedError
 
 s3_client = boto3.client('s3')
 s3_resource = boto3.resource('s3')
@@ -16,10 +18,19 @@ def get_bucket_objects(bucket_name: str):
     objects = response.get('Contents', [])
     return objects
 
-async def upload_file(file, bucket_name, object_key):
-    # asyncio_loop = asyncio.get_event_loop()
-    s3_client.upload_fileobj(file, bucket_name, object_key)
-    # await asyncio_loop.run_in_executor(None, lambda: s3_client.upload_fileobj(file, bucket_name, object_key))
+def upload_file(file, bucket_name, object_key):
+    try:
+        s3_client.upload_fileobj(file, bucket_name, object_key)
+    except S3UploadFailedError as err:
+        raise err
+
+def get_file_from_bucket(bucket_name: str, object_key: str):
+    try:
+        buffer = io.BytesIO()
+        s3_client.download_fileobj(bucket_name, object_key, buffer)
+        return buffer
+    except Exception as e:
+        print(f"ERROR!!: {e}")
 
 
 if __name__=="__main__":
@@ -31,5 +42,6 @@ if __name__=="__main__":
 
     # file_path = "/Users/mahdi/DEV/BackEnd/Async-Video_processing/VIDS/LOWRES02__0001-1350.mp4"
     # upload_file(bucekt_name, "oh_my_file", file_path)
-    print(uuid.uuid4())
+
+    file = get_file_from_bucket(bucekt_name, 'movie_file.mp4')
 
