@@ -18,9 +18,15 @@ def get_bucket_objects(bucket_name: str):
     objects = response.get('Contents', [])
     return objects
 
-def upload_file(file, bucket_name, object_key):
+def upload_file(file, bucket_name, object_key, folder):
+    if folder:
+        s3_key = f"{folder.rstrip('/')}/{object_key}"
+    else:
+        s3_key = object_key
+
     try:
-        s3_client.upload_fileobj(file, bucket_name, object_key)
+        s3_client.upload_fileobj(file, bucket_name, s3_key)
+        return f"s3://{bucket_name}/{s3_key}"
     except S3UploadFailedError as err:
         raise err
 
