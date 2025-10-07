@@ -1,21 +1,26 @@
-import re, tempfile, subprocess
+import re, tempfile, subprocess, os
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import UtilsS3
+from app import UtilsS3, models, schemas
+
+async def change_job_status(db, job_id, status):
+    job = await db.get(models.Jobs, job_id)
+    setattr(job, 'status', status)
+    db.add(job)
+    await db.commit()
+    await db.refresh(job)
 
 
 def change_resolution(s3_file, width, height):
-    # Write filelike to a temp file
+
     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_in:
         tmp_in.write(s3_file.read())
         tmp_in.flush()
         input_path = tmp_in.name
 
-    # Create another temp file for the output
     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_out:
         output_path = tmp_out.name
 
-    # Run ffmpeg command
     command = [
         "ffmpeg", "-i", input_path,
         "-vf", f"scale={width}:{height}",
@@ -24,9 +29,30 @@ def change_resolution(s3_file, width, height):
     ]
     subprocess.run(command, check=True)
 
-    # Return open file object of output
     return open(output_path, "rb")
     # return output_path
+
+
+def change_format(s3_file, new_format):
+    with tempfile.NamedTemporaryFile(suffix=".tmp", delete=False) as tmp_in:
+        tmp_in.write(s3_file.read())
+        tmp_in.flush()
+        input_path = tmp_in.name
+    
+    output_fd, output_file = tempfile.mkstemp(suffix=f".{new_format}")
+    os.close(output_fd)
+    command = [
+        "ffmpeg",
+        "-i", input_path,
+        "-c:v", "libx264",  # You can change codec as needed
+        "-c:a", "aac",
+        "-y", output_file
+    ]
+
+    subprocess.run(command, check=True)
+    return open(output_file, "rb")
+
+
 
 async def process_video(job_id: int, video_path: str, bucket_name: str, action: str, db: AsyncSession):
     actions = action.split()
@@ -34,13 +60,22 @@ async def process_video(job_id: int, video_path: str, bucket_name: str, action: 
     for act in actions:
         if re.match("res*", act):
             resolutions = act.split(':')
-            file_name = video_path.split('/')[-1]
+            file_name = video_path.split('/')[-1].rsplit('.', 1)[0]
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print(bucket_name, file_name)
                 print("No FILE")
             processed_video = change_resolution(file,resolutions[1], resolutions[2])
             UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
+            await change_job_status(db=db, job_id=job_id, status=schemas.JobStatus.Ready)
+        if re.match('format*', act):
+            new_format = act.split(":")
+            file_name = video_path.split('/')[-1]
+            file = UtilsS3.get_file_from_s3_uri(video_path)
+            if not file:
+                print('FILE NOT FOUND')
+            process_video = change_format(file, new_format[1])
+            UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
             
 
 
