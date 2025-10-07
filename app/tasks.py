@@ -1,5 +1,6 @@
 import re, tempfile, subprocess, os
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.concurrency import run_in_threadpool
 
 from app import UtilsS3, models, schemas
 
@@ -74,8 +75,8 @@ async def process_video(job_id: int, video_path: str, bucket_name: str, action: 
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print('FILE NOT FOUND')
-            process_video = change_format(file, new_format[1])
-            UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            process_video = await run_in_threadpool(change_format,file, new_format[1])
+            await run_in_threadpool(UtilsS3.upload_file, process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
             
 
 

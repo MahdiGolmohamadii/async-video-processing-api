@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
-from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Body, Form
+from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Body, Form, BackgroundTasks
 from boto3.s3.transfer import S3UploadFailedError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -24,7 +24,11 @@ async def get_root():
     return{'oh': 'we live!'}
 
 @app.post('/upload')
-async def uplaod_video(file: UploadFile, db_session: Annotated[AsyncSession, Depends(database.get_db_session)], actions: str = Form()):
+async def uplaod_video(
+            file: UploadFile,
+            background_task: BackgroundTasks,
+            db_session: Annotated[AsyncSession, Depends(database.get_db_session)], 
+            actions: str = Form()):
     try:
         #S3 UPLOAD
         s3_key = UtilsS3.upload_file(file=file.file, bucket_name=s3_bucket_name, object_key=str(file.filename), folder="Uploaded")
@@ -39,16 +43,15 @@ async def uplaod_video(file: UploadFile, db_session: Annotated[AsyncSession, Dep
         await db_session.commit()
         await db_session.refresh(new_job_db)
         # ADD BACKGROUND TASK
-        await tasks.process_video(new_job_db.id, s3_key,s3_bucket_name, actions, db_session)
-
+        # await tasks.process_video(new_job_db.id, s3_key,s3_bucket_name, actions, db_session)
+        background_task.add_task(tasks.process_video, new_job_db.id, s3_key, s3_bucket_name, actions, db_session)
 
     except S3UploadFailedError as err:
         return HTTPException(status_code=500, detail=f"Could not upload file: {err}")
     except IntegrityError as e:
         return HTTPException(status_code=500, detail=f"something went wrong in DB: {e}")
 
-    return{"file_name": file.filename,
-           "content_type": file.content_type}
+    return{"Job id: ": new_job_db.id}
 
 @app.get("/satatus/{job_id}")
 async def get_job_status(job_id: int, db_session: Annotated[AsyncSession, Depends(database.get_db_session)]):
