@@ -4,7 +4,6 @@ from enum import Enum
 from fastapi import UploadFile
 
 class JobStatus(str, Enum):
-    Uploaded = "uploaded"
     InProgress = "in_progress"
     Ready = "ready"
 

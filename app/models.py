@@ -20,7 +20,7 @@ class Videos(Base):
     __tablename__ = 'videos'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    original_name: Mapped[str] = mapped_column(nullable=False, unique=True)
+    original_name: Mapped[str] = mapped_column(nullable=False)
     s3_path: Mapped[str] = mapped_column()
 
     jobs: Mapped[list['Jobs']] = relationship(back_populates='video_parents', cascade="all, delete-orphan")

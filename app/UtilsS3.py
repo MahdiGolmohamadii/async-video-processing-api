@@ -43,6 +43,13 @@ def get_file_from_bucket(bucket_name: str, object_key: str, folder: str | None =
         print(f"ERROR!!: {e}")
         return None
 
+def get_file_from_s3_uri(s3_uri: str) -> io.BytesIO:
+    bucket, *key_parts = s3_uri.replace("s3://", "").split("/", 1)
+    key = key_parts[0]
+    fileobj = io.BytesIO()
+    s3_client.download_fileobj(bucket, key, fileobj)
+    fileobj.seek(0)
+    return fileobj
 
 if __name__=="__main__":
     buckets = get_all_buckets()
