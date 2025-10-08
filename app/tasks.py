@@ -2,14 +2,17 @@ import re, tempfile, subprocess, os
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.concurrency import run_in_threadpool
 
-from app import UtilsS3, models, schemas
+from app import UtilsS3, models, schemas, database
+from app.celery_app import celery_app
 
-async def change_job_status(db, job_id, status):
-    job = await db.get(models.Jobs, job_id)
-    setattr(job, 'status', status)
-    db.add(job)
-    await db.commit()
-    await db.refresh(job)
+
+async def change_job_status(job_id, status):
+    async with database.get_db_session() as db:
+        job = await db.get(models.Jobs, job_id)
+        setattr(job, 'status', status)
+        db.add(job)
+        await db.commit()
+        await db.refresh(job)
 
 
 def change_resolution(s3_file, width, height):
@@ -54,8 +57,8 @@ def change_format(s3_file, new_format):
     return open(output_file, "rb")
 
 
-
-async def process_video(job_id: int, video_path: str, bucket_name: str, action: str, db: AsyncSession):
+@celery_app.task
+def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
     actions = action.split()
 
     for act in actions:
@@ -68,15 +71,17 @@ async def process_video(job_id: int, video_path: str, bucket_name: str, action: 
                 print("No FILE")
             processed_video = change_resolution(file,resolutions[1], resolutions[2])
             UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
-            await change_job_status(db=db, job_id=job_id, status=schemas.JobStatus.Ready)
+            # await change_job_status(job_id=job_id, status=schemas.JobStatus.Ready)
         if re.match('format*', act):
             new_format = act.split(":")
             file_name = video_path.split('/')[-1]
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print('FILE NOT FOUND')
-            process_video = await run_in_threadpool(change_format,file, new_format[1])
-            await run_in_threadpool(UtilsS3.upload_file, process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            # process_video = await run_in_threadpool(change_format,file, new_format[1])
+            process_video = change_format(file, new_format[1])
+            # await run_in_threadpool(UtilsS3.upload_file, process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
             
 
 

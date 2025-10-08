@@ -44,7 +44,8 @@ async def uplaod_video(
         await db_session.refresh(new_job_db)
         # ADD BACKGROUND TASK
         # await tasks.process_video(new_job_db.id, s3_key,s3_bucket_name, actions, db_session)
-        background_task.add_task(tasks.process_video, new_job_db.id, s3_key, s3_bucket_name, actions, db_session)
+        # background_task.add_task(tasks.process_video, new_job_db.id, s3_key, s3_bucket_name, actions, db_session)
+        tasks.process_video.delay(new_job_db.id, s3_key, s3_bucket_name, actions)
 
     except S3UploadFailedError as err:
         return HTTPException(status_code=500, detail=f"Could not upload file: {err}")
