@@ -1,4 +1,4 @@
-import re, tempfile, subprocess, os
+import re, tempfile, subprocess, os, asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.concurrency import run_in_threadpool
 
@@ -7,12 +7,14 @@ from app.celery_app import celery_app
 
 
 async def change_job_status(job_id, status):
-    async with database.get_db_session() as db:
+    async with database.async_sessionmaker() as db:
         job = await db.get(models.Jobs, job_id)
         setattr(job, 'status', status)
         db.add(job)
         await db.commit()
         await db.refresh(job)
+
+
 
 
 def change_resolution(s3_file, width, height):
@@ -34,7 +36,6 @@ def change_resolution(s3_file, width, height):
     subprocess.run(command, check=True)
 
     return open(output_path, "rb")
-    # return output_path
 
 
 def change_format(s3_file, new_format):
@@ -48,7 +49,7 @@ def change_format(s3_file, new_format):
     command = [
         "ffmpeg",
         "-i", input_path,
-        "-c:v", "libx264",  # You can change codec as needed
+        "-c:v", "libx264",
         "-c:a", "aac",
         "-y", output_file
     ]
@@ -71,7 +72,7 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
                 print("No FILE")
             processed_video = change_resolution(file,resolutions[1], resolutions[2])
             UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
-            # await change_job_status(job_id=job_id, status=schemas.JobStatus.Ready)
+            # asyncio.run(change_job_status(job_id, schemas.JobStatus.Ready))
         if re.match('format*', act):
             new_format = act.split(":")
             file_name = video_path.split('/')[-1]
@@ -82,6 +83,7 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
             process_video = change_format(file, new_format[1])
             # await run_in_threadpool(UtilsS3.upload_file, process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
             UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            # asyncio.run(change_job_status(job_id, schemas.JobStatus.Ready))
             
 
 
