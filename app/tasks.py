@@ -5,15 +5,16 @@ from fastapi.concurrency import run_in_threadpool
 from app import UtilsS3, models, schemas, database
 from app.celery_app import celery_app
 
-
-async def change_job_status(job_id, status):
-    async with database.async_sessionmaker() as db:
-        job = await db.get(models.Jobs, job_id)
-        setattr(job, 'status', status)
-        db.add(job)
-        await db.commit()
-        await db.refresh(job)
-
+def update_job_db(job_id, status, processed_video_path):
+    session = database.SyncSession()
+    try:
+        job = session.get(models.Jobs, job_id)
+        if job:
+            job.status = status
+            job.processed_path = processed_video_path
+            session.commit()
+    finally:
+        session.close()
 
 
 
@@ -71,19 +72,17 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
                 print(bucket_name, file_name)
                 print("No FILE")
             processed_video = change_resolution(file,resolutions[1], resolutions[2])
-            UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
-            # asyncio.run(change_job_status(job_id, schemas.JobStatus.Ready))
+            resualt_file_path = UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
+            update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
         if re.match('format*', act):
             new_format = act.split(":")
             file_name = video_path.split('/')[-1]
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print('FILE NOT FOUND')
-            # process_video = await run_in_threadpool(change_format,file, new_format[1])
             process_video = change_format(file, new_format[1])
-            # await run_in_threadpool(UtilsS3.upload_file, process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
-            UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
-            # asyncio.run(change_job_status(job_id, schemas.JobStatus.Ready))
+            resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
             
 
 

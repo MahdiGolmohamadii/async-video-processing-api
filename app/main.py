@@ -60,3 +60,12 @@ async def get_job_status(job_id: int, db_session: Annotated[AsyncSession, Depend
     job_in_db = schemas.JobInDb.model_validate(job)
 
     return{f"job {job_id} status is:": job_in_db.status}
+
+
+@app.get("/video/{job_id}")
+async def retun_video(job_id: int, db_session: Annotated[AsyncSession, Depends(database.get_db_session)]):
+    job = await db_session.get(models.Jobs, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Not Such a Job In DB")
+    vid_path = job.processed_path
+    return{"the path is:": vid_path}
