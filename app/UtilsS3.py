@@ -1,7 +1,5 @@
-import os, uuid, io
-import asyncio
+import io
 import boto3
-from urllib.parse import urlparse
 
 from boto3.s3.transfer import S3UploadFailedError
 

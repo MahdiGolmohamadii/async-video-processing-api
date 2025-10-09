@@ -1,7 +1,7 @@
 import io
 from contextlib import asynccontextmanager
 from typing import Annotated
-from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Body, Form, BackgroundTasks
+from fastapi import FastAPI, UploadFile, HTTPException, Depends, Form, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from boto3.s3.transfer import S3UploadFailedError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +28,6 @@ async def get_root():
 @app.post('/upload')
 async def uplaod_video(
             file: UploadFile,
-            background_task: BackgroundTasks,
             db_session: Annotated[AsyncSession, Depends(database.get_db_session)], 
             actions: str = Form()):
     try:

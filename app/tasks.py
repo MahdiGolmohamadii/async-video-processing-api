@@ -1,6 +1,4 @@
-import re, tempfile, subprocess, os, asyncio
-from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi.concurrency import run_in_threadpool
+import re, tempfile, subprocess, os
 
 from app import UtilsS3, models, schemas, database
 from app.celery_app import celery_app
