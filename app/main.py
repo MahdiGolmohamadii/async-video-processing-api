@@ -1,6 +1,8 @@
+import io
 from contextlib import asynccontextmanager
 from typing import Annotated
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Body, Form, BackgroundTasks
+from fastapi.responses import StreamingResponse
 from boto3.s3.transfer import S3UploadFailedError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
@@ -62,10 +64,36 @@ async def get_job_status(job_id: int, db_session: Annotated[AsyncSession, Depend
     return{f"job {job_id} status is:": job_in_db.status}
 
 
-@app.get("/video/{job_id}")
-async def retun_video(job_id: int, db_session: Annotated[AsyncSession, Depends(database.get_db_session)]):
+@app.get("/videos/{job_id}")
+async def retun_video(
+            job_id: int, 
+            db_session: Annotated[AsyncSession, Depends(database.get_db_session)], 
+            download:bool = False):
     job = await db_session.get(models.Jobs, job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Not Such a Job In DB")
+    if job.status != schemas.JobStatus.Ready:
+        raise HTTPException(status_code=404, detail="Job is not done yet!")
     vid_path = job.processed_path
-    return{"the path is:": vid_path}
+    vid_file = UtilsS3.get_file_from_s3_uri(vid_path)
+
+    if vid_path.endswith(".mp4"):
+        media_type = "video/mp4"
+    elif vid_path.endswith(".mkv"):
+        media_type = "video/x-matroska"
+    else:
+        media_type = "application/octet-stream"
+
+    headers = {}
+    filename = vid_path.split("/")[-1]
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    else:
+        headers["Content-Disposition"] = f'inline; filename="{filename}"'
+
+
+    return StreamingResponse(
+        io.BytesIO(vid_file.read()),
+        media_type=media_type,
+        headers=headers
+    )
