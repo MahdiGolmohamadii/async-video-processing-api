@@ -52,15 +52,4 @@ def get_file_from_s3_uri(s3_uri: str) -> io.BytesIO:
     fileobj.seek(0)
     return fileobj
 
-if __name__=="__main__":
-    buckets = get_all_buckets()
-    bucekt_name = buckets[0]['Name']
-    print(bucekt_name)
-    objects = get_bucket_objects(buckets[0]['Name'])
-    print(objects)
-
-    # file_path = "/Users/mahdi/DEV/BackEnd/Async-Video_processing/VIDS/LOWRES02__0001-1350.mp4"
-    # upload_file(bucekt_name, "oh_my_file", file_path)
-
-    file = get_file_from_bucket(bucekt_name, 'movie_file.mp4')
 
