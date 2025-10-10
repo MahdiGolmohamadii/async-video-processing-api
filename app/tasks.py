@@ -16,14 +16,14 @@ def update_job_db(job_id, status, processed_video_path):
 
 
 
-def change_resolution(s3_file, width, height):
+def change_resolution(s3_file, orig_format, width, height):
 
-    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_in:
+    with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_in:
         tmp_in.write(s3_file.read())
         tmp_in.flush()
         input_path = tmp_in.name
 
-    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_out:
+    with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_out:
         output_path = tmp_out.name
 
     command = [
@@ -65,23 +65,29 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
         if re.match("res*", act):
             resolutions = act.split(':')
             file_name = video_path.split('/')[-1].rsplit('.', 1)[0]
+            format_orig = video_path.split('/')[-1].rsplit('.', 1)[1]
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print(bucket_name, file_name)
                 print("No FILE")
-            processed_video = change_resolution(file,resolutions[1], resolutions[2])
-            resualt_file_path = UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}", "Processed")
+            processed_video = change_resolution(file, format_orig, resolutions[1], resolutions[2])
+            resualt_file_path = UtilsS3.upload_file(processed_video, bucket_name, f"{file_name}_{job_id}.{format_orig}", "Processed")
             update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
+
         if re.match('format*', act):
             new_format = act.split(":")
-            file_name = video_path.split('/')[-1]
+            # file_name = video_path.split('/')[-1]
+
+            file_name = video_path.split('/')[-1].rsplit('.', 1)[0]
+            format_orig = video_path.split('/')[-1].rsplit('.', 1)[1]
+            print(file_name)
+            print(format_orig)
+            print(new_format)
+
             file = UtilsS3.get_file_from_s3_uri(video_path)
             if not file:
                 print('FILE NOT FOUND')
             process_video = change_format(file, new_format[1])
-            resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{job_id}_{file_name}.{new_format[1]}", "Processed")
+            resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{file_name}_{job_id}.{new_format[1]}", "Processed")
             update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
             
-
-
-

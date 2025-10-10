@@ -1,7 +1,7 @@
 import io
 from contextlib import asynccontextmanager
 from typing import Annotated
-from fastapi import FastAPI, UploadFile, HTTPException, Depends, Form, BackgroundTasks
+from fastapi import FastAPI, UploadFile, HTTPException, Depends, Form
 from fastapi.responses import StreamingResponse
 from boto3.s3.transfer import S3UploadFailedError
 from sqlalchemy.ext.asyncio import AsyncSession
