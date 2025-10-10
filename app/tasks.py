@@ -54,7 +54,27 @@ def change_format(s3_file, new_format):
     ]
 
     subprocess.run(command, check=True)
-    return open(output_file, "rb")
+    out_file = open(output_file, "rb")
+    out_file.seek(0)
+    return out_file
+
+def add_watermark(s3_file, orig_format, watermark_path, x=10, y=10):
+
+    with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_in:
+        tmp_in.write(s3_file.read())
+        tmp_in.flush()
+        input_path = tmp_in.name
+
+    with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_out:
+        output_path = tmp_out.name
+
+    command = [
+        "ffmpeg", "-i", input_path, "-i", watermark_path,
+        "-filter_complex", f"overlay={x}:{y}",
+        "-c:a", "copy", "-y", output_path
+    ]
+    subprocess.run(command, check=True)
+    return open(output_path, "rb")
 
 
 @celery_app.task
@@ -90,4 +110,19 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
             process_video = change_format(file, new_format[1])
             resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{file_name}_{job_id}.{new_format[1]}", "Processed")
             update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
+        
+        if re.match('watermark*', act):
+            pos = act.split(":")
+
+            file_name = video_path.split('/')[-1].rsplit('.', 1)[0]
+            format_orig = video_path.split('/')[-1].rsplit('.', 1)[1]
+            print(file_name)
+            print(format_orig)
+
+            file = UtilsS3.get_file_from_s3_uri(video_path)
+            if not file:
+                print('FILE NOT FOUND')
             
+            process_video = add_watermark(file, format_orig, "/Users/mahdi/DEV/BackEnd/Async-Video_processing/Media/water_mark.png")
+            resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{file_name}_{job_id}.{format_orig}", "Processed")
+            update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)

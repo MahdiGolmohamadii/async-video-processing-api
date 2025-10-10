@@ -19,7 +19,7 @@ env/
 .env.*  
 
 
-.rdb
+*.rdb
 # ---- Logs ----
 *.log
 logs/
@@ -54,3 +54,5 @@ coverage.xml
 *.mkv
 *.webm
 *.flv
+
+*.png
