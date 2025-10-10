@@ -58,7 +58,7 @@ def change_format(s3_file, new_format):
     out_file.seek(0)
     return out_file
 
-def add_watermark(s3_file, orig_format, watermark_path, x=10, y=10):
+def add_watermark(s3_file, orig_format, watermark_path, x=10, y=10, w=None, h=None):
 
     with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_in:
         tmp_in.write(s3_file.read())
@@ -68,9 +68,14 @@ def add_watermark(s3_file, orig_format, watermark_path, x=10, y=10):
     with tempfile.NamedTemporaryFile(suffix=f".{orig_format}", delete=False) as tmp_out:
         output_path = tmp_out.name
 
+    if w and h:
+        filter_complex = f"[1:v]scale={w}:{h}[wm];[0:v][wm]overlay={x}:{y}"
+    else:
+        filter_complex = f"overlay={x}:{y}"
+
     command = [
         "ffmpeg", "-i", input_path, "-i", watermark_path,
-        "-filter_complex", f"overlay={x}:{y}",
+        "-filter_complex", filter_complex,
         "-c:a", "copy", "-y", output_path
     ]
     subprocess.run(command, check=True)
@@ -123,6 +128,6 @@ def process_video(job_id: int, video_path: str, bucket_name: str, action: str):
             if not file:
                 print('FILE NOT FOUND')
             
-            process_video = add_watermark(file, format_orig, "/Users/mahdi/DEV/BackEnd/Async-Video_processing/Media/water_mark.png")
+            process_video = add_watermark(file, format_orig, "/Users/mahdi/DEV/BackEnd/Async-Video_processing/Media/water_mark.png",w=50,h=50)
             resualt_file_path = UtilsS3.upload_file(process_video, bucket_name, f"{file_name}_{job_id}.{format_orig}", "Processed")
             update_job_db(job_id, schemas.JobStatus.Ready, resualt_file_path)
